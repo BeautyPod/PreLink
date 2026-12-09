@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generador de links para WhatsApp</title>
+<meta name="theme-color" content="#0b5d4b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light;--fondo:#e7efe9;--panel:#fff;--tinta:#10241e;--suave:#50665e;--verde:#0b5d4b;--sobre:#fff;--burbuja:#d4f5c4;--borde:#a9bfb4}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--fondo:#0c1714;--panel:#14241f;--tinta:#e6f1ec;--suave:#9db5ab;--verde:#5fd3ad;--sobre:#06201a;--burbuja:#1d4a39;--borde:#35514647}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:1.25rem}
+h1{font-size:1.5rem;line-height:1.2}
+label{display:block;font-weight:600;margin:1rem 0 .35rem}
+input,textarea{width:100%;font:inherit;color:inherit;background:var(--panel);border:1px solid var(--borde);border-radius:.6rem;padding:.75rem}
+textarea{min-height:8rem;resize:vertical;background:var(--burbuja);border-radius:1rem 1rem .2rem 1rem}
+small{color:var(--suave)}
+output{display:block;background:var(--panel);border:1px dashed var(--borde);border-radius:.6rem;padding:.75rem;word-break:break-all;min-height:3.2rem}
+button,a.abrir{display:block;width:100%;margin-top:.75rem;padding:.85rem;border-radius:.6rem;border:2px solid var(--verde);font:600 1rem system-ui,sans-serif;text-align:center;text-decoration:none;cursor:pointer}
+button{background:var(--verde);color:var(--sobre)}
+a.abrir{color:var(--verde)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--verde);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Generador de links para WhatsApp</h1>
+
+<label for="base">Link base</label>
+<input id="base" inputmode="url" autocomplete="off" value="https://wa.me/">
+<small>Añade tu número con código de país, por ejemplo https://wa.me/5351234567. Se guarda en este dispositivo.</small>
+
+<label for="msg">Mensaje</label>
+<textarea id="msg" placeholder="Escribe lo que debe decir el link"></textarea>
+
+<label for="link">Tu link</label>
+<output id="link" for="base msg"></output>
+<button id="copiar" disabled>Copiar link</button>
+<a id="abrir" class="abrir" target="_blank" rel="noopener" hidden>Probar en WhatsApp</a>
+<p id="aviso" role="status"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const base = $('base'), msg = $('msg'), link = $('link'), copiar = $('copiar'), abrir = $('abrir'), aviso = $('aviso');
+
+try { base.value = localStorage.getItem('base') || base.value; } catch {}
+
+function crear() {
+  let b = base.value.trim();
+  const texto = msg.value.trim();
+  if (!b || !texto) return '';
+  if (/^\+?[\d\s()-]+$/.test(b)) b = 'https://wa.me/' + b.replace(/\D/g, '');
+  else if (!/^https?:\/\//i.test(b)) b = 'https://' + b;
+  b = b.replace(/([?&])text=[^&]*&?/, '$1').replace(/[?&]$/, '');
+  const seguro = encodeURIComponent(msg.value.toWellFormed ? msg.value.trim().toWellFormed() : texto);
+  return b + (b.includes('?') ? '&' : '?') + 'text=' + seguro;
+}
+
+function actualizar() {
+  const url = crear();
+  link.textContent = url;
+  copiar.disabled = !url;
+  abrir.hidden = !url;
+  if (url) abrir.href = url;
+  copiar.textContent = 'Copiar link';
+  aviso.textContent = '';
+  try { localStorage.setItem('base', base.value); } catch {}
+}
+
+copiar.onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(link.textContent);
+    copiar.textContent = 'Link copiado';
+  } catch {
+    getSelection().selectAllChildren(link);
+    aviso.textContent = 'No se pudo copiar. El link quedó seleccionado: cópialo manualmente.';
+  }
+};
+
+base.oninput = msg.oninput = actualizar;
+actualizar();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
