@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Generador de links para WhatsApp</title>
-<meta name="theme-color" content="#0b5d4b">
+<meta name="theme-color" content="#008069">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{color-scheme:light;--fondo:#e7efe9;--panel:#fff;--tinta:#10241e;--suave:#50665e;--verde:#0b5d4b;--sobre:#fff;--burbuja:#d4f5c4;--borde:#a9bfb4}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--fondo:#0c1714;--panel:#14241f;--tinta:#e6f1ec;--suave:#9db5ab;--verde:#5fd3ad;--sobre:#06201a;--burbuja:#1d4a39;--borde:#35514647}}
+:root{color-scheme:light;--fondo:#efeae2;--panel:#fff;--tinta:#111b21;--suave:#54656f;--verde:#008069;--sobre:#fff;--burbuja:#d9fdd3;--borde:#c5bfb5}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--fondo:#0b141a;--panel:#202c33;--tinta:#e9edef;--suave:#aebac1;--verde:#00a884;--sobre:#06140f;--burbuja:#005c4b;--borde:#3b4a54}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 system-ui,sans-serif}
 main{max-width:30rem;margin:auto;padding:1.25rem}
@@ -25,11 +25,26 @@ button{background:var(--verde);color:var(--sobre)}
 a.abrir{color:var(--verde)}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--verde);outline-offset:2px}
+header{position:sticky;top:0;z-index:2;background:#008069;color:#fff;padding:.7rem 1rem;display:flex;gap:.75rem;align-items:center}
+header img{width:44px;height:44px;border-radius:50%;border:2px solid #fff}
+header h1{font-size:1.1rem;margin:0}header p{margin:0;font-size:.8rem}
+nav{display:flex;background:#008069}
+nav button{margin:0;border:0;border-bottom:4px solid transparent;border-radius:0;background:none;color:#fff}
+nav button[aria-selected=true]{border-bottom-color:#25d366}
+.globo{background:var(--panel);border-radius:.2rem 1rem 1rem 1rem;padding:.7rem .9rem;width:fit-content;max-width:90%}
+button,a.abrir{border-radius:2rem}
+#lista article{background:var(--burbuja);border-radius:1rem 1rem .2rem 1rem;padding:.8rem;margin:.8rem 0;word-break:break-all}
+#lista button{width:auto;display:inline-block;margin:.5rem .4rem 0 0;padding:.45rem 1rem}
+#lista .borrar{background:none;color:var(--tinta)}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
+<header><img src="icon-192.png" alt=""><div><h1>Links para WhatsApp</h1><p>en línea y con ganas de copiar 😎</p></div></header>
+<nav role="tablist"><button role="tab" id="tCrear" aria-selected="true">✏️ Crear</button><button role="tab" id="tAlmacen" aria-selected="false">🗄️ Almacén</button></nav>
 <main>
-<h1>Generador de links para WhatsApp</h1>
+<section id="crearV">
+<p class="globo">👋 Escribe tu mensaje y aquí sale tu link.</p>
 
 <label for="base">Link base</label>
 <input id="base" inputmode="url" autocomplete="off" value="https://wa.me/">
@@ -42,7 +57,17 @@ button:disabled{opacity:.45;cursor:default}
 <output id="link" for="base msg"></output>
 <button id="copiar" disabled>Copiar link</button>
 <a id="abrir" class="abrir" target="_blank" rel="noopener" hidden>Probar en WhatsApp</a>
+<label for="nombre">Nombre para guardarlo</label>
+<input id="nombre" placeholder="Ej.: Reserva del Club (Facebook)">
+<button id="guardar" disabled>💾 Guardar en el almacén</button>
 <p id="aviso" role="status"></p>
+</section>
+<section id="almacenV" hidden>
+<label for="buscar">Buscar link</label>
+<input id="buscar" type="search" placeholder="🔍 Nombre o mensaje">
+<p id="estado" role="status"></p>
+<div id="lista"></div>
+</section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -64,7 +89,7 @@ function crear() {
 function actualizar() {
   const url = crear();
   link.textContent = url;
-  copiar.disabled = !url;
+  copiar.disabled = $('guardar').disabled = !url;
   abrir.hidden = !url;
   if (url) abrir.href = url;
   copiar.textContent = 'Copiar link';
@@ -81,6 +106,59 @@ copiar.onclick = async () => {
     aviso.textContent = 'No se pudo copiar. El link quedó seleccionado: cópialo manualmente.';
   }
 };
+
+let guardados = [];
+try { guardados = JSON.parse(localStorage.getItem('links')) || []; } catch {}
+const persistir = lista => {
+  try { localStorage.setItem('links', JSON.stringify(lista)); guardados = lista; return true; } catch { return false; }
+};
+
+function boton(texto, clase, accion) {
+  const b = document.createElement('button');
+  b.textContent = texto; b.className = clase; b.onclick = () => accion(b);
+  return b;
+}
+
+function pintar() {
+  const q = $('buscar').value.trim().toLowerCase();
+  const vistos = guardados.filter(g => (g.nombre + ' ' + g.mensaje).toLowerCase().includes(q));
+  $('estado').textContent = vistos.length ? '' : guardados.length ? 'Nada por aquí 🕵️ Prueba otra palabra.' : 'El almacén está vacío 🦗 Crea un link y guárdalo.';
+  $('lista').replaceChildren(...vistos.map(g => {
+    const a = document.createElement('article');
+    const t = document.createElement('strong'); t.textContent = g.nombre;
+    const m = document.createElement('div'); m.textContent = g.mensaje;
+    const u = document.createElement('small'); u.textContent = g.url;
+    a.append(t, m, u, document.createElement('br'),
+      boton('Copiar', '', async b => {
+        try { await navigator.clipboard.writeText(g.url); b.textContent = 'Copiado ✔✔'; }
+        catch { getSelection().selectAllChildren(u); $('estado').textContent = 'No se pudo copiar. Copia el texto seleccionado.'; }
+      }),
+      boton('Borrar', 'borrar', b => {
+        if (b.textContent === 'Borrar') { b.textContent = '¿Seguro? Toca otra vez'; return; }
+        persistir(guardados.filter(x => x !== g)); pintar();
+      }));
+    return a;
+  }));
+}
+
+$('guardar').onclick = () => {
+  const url = crear(); if (!url) return;
+  const item = { nombre: $('nombre').value.trim() || msg.value.trim().slice(0, 30), mensaje: msg.value.trim(), url };
+  const ok = persistir([item, ...guardados.filter(g => g.url !== url)]);
+  aviso.textContent = ok ? 'Guardado en el almacén ✔✔' : 'No se pudo guardar en este dispositivo.';
+  if (ok) $('nombre').value = '';
+  pintar();
+};
+
+function ver(almacen) {
+  $('crearV').hidden = almacen; $('almacenV').hidden = !almacen;
+  $('tCrear').setAttribute('aria-selected', !almacen);
+  $('tAlmacen').setAttribute('aria-selected', almacen);
+}
+$('tCrear').onclick = () => ver(false);
+$('tAlmacen').onclick = () => ver(true);
+$('buscar').oninput = pintar;
+pintar();
 
 base.oninput = msg.oninput = actualizar;
 actualizar();
