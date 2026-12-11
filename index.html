@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Generador de links para WhatsApp</title>
+<title>PreLink</title>
 <meta name="theme-color" content="#008069">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -33,15 +33,19 @@ nav button{margin:0;border:0;border-bottom:4px solid transparent;border-radius:0
 nav button[aria-selected=true]{border-bottom-color:#25d366}
 .globo{background:var(--panel);border-radius:.2rem 1rem 1rem 1rem;padding:.7rem .9rem;width:fit-content;max-width:90%}
 button,a.abrir{border-radius:2rem}
-#lista article{background:var(--burbuja);border-radius:1rem 1rem .2rem 1rem;padding:.8rem;margin:.8rem 0;word-break:break-all}
-#lista button{width:auto;display:inline-block;margin:.5rem .4rem 0 0;padding:.45rem 1rem}
+#lista article,#fLista article{background:var(--burbuja);border-radius:1rem 1rem .2rem 1rem;padding:.8rem;margin:.8rem 0;word-break:break-all}
+#lista button,#fLista button{width:auto;display:inline-block;margin:.5rem .4rem 0 0;padding:.45rem 1rem}
 #lista .borrar{background:none;color:var(--tinta)}
+header button{width:auto;margin:0 0 0 auto;padding:.45rem .8rem;background:none;color:#fff;border-color:#fff;font-size:.85rem}
 [hidden]{display:none!important}
+header button{width:auto;margin:0 0 0 auto;padding:.35rem .7rem;background:none;border-color:#fff;font-size:1.2rem}
+.sec{background:none;color:var(--verde)}
+h2{font-size:1.2rem;margin:1rem 0 0}
 </style>
 </head>
 <body>
-<header><img src="icon-192.png" alt=""><div><h1>Links para WhatsApp</h1><p>en línea y con ganas de copiar 😎</p></div></header>
-<nav role="tablist"><button role="tab" id="tCrear" aria-selected="true">✏️ Crear</button><button role="tab" id="tAlmacen" aria-selected="false">🗄️ Almacén</button></nav>
+<header><img src="icon-192.png" alt=""><div><h1>PreLink</h1><p>links y letras para WhatsApp 😎</p></div><button id="actualizar" type="button">🔄 Actualizar</button></header>
+<nav role="tablist"><button role="tab" id="tCrear" aria-selected="true">✏️ Crear</button><button role="tab" id="tAlmacen" aria-selected="false">🗄️ Almacén</button><button role="tab" id="tFuentes" aria-selected="false">🔤 Fuentes</button></nav>
 <main>
 <section id="crearV">
 <p class="globo">👋 Escribe tu mensaje y aquí sale tu link.</p>
@@ -68,12 +72,31 @@ button,a.abrir{border-radius:2rem}
 <p id="estado" role="status"></p>
 <div id="lista"></div>
 </section>
+<section id="fuentesV" hidden>
+<label for="fTexto">Texto</label>
+<textarea id="fTexto" placeholder="Escribe aquí y mira tu texto en otros estilos"></textarea>
+<small>Copia el estilo que quieras y pégalo donde lo necesites.</small>
+<div id="fLista"></div>
+</section>
+<section id="configV" hidden>
+<h2>Configuración</h2>
+<label>Copia de seguridad</label>
+<small>Guarda tus links y el link base en un archivo JSON. Tú eliges dónde guardarlo.</small>
+<button id="salvar">💾 Guardar copia en…</button>
+<button id="restaurar" class="sec">📂 Restaurar copia</button>
+<input type="file" id="archivo" accept=".json,application/json" hidden>
+<label>Aplicación</label>
+<small>PreLink funciona sin conexión una vez abierta con internet.</small>
+<button id="actualizar">🔄 Buscar actualización</button>
+<p id="cEstado" role="status"></p>
+</section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const base = $('base'), msg = $('msg'), link = $('link'), copiar = $('copiar'), abrir = $('abrir'), aviso = $('aviso');
 
-try { base.value = localStorage.getItem('base') || base.value; } catch {}
+try { for (const k of ['base', 'links']) { const v = localStorage.getItem(k); if (v !== null && localStorage.getItem('prelink:' + k) === null) localStorage.setItem('prelink:' + k, v); } } catch {}
+try { base.value = localStorage.getItem('prelink:base') || base.value; } catch {}
 
 function crear() {
   let b = base.value.trim();
@@ -94,7 +117,7 @@ function actualizar() {
   if (url) abrir.href = url;
   copiar.textContent = 'Copiar link';
   aviso.textContent = '';
-  try { localStorage.setItem('base', base.value); } catch {}
+  try { localStorage.setItem('prelink:base', base.value); } catch {}
 }
 
 copiar.onclick = async () => {
@@ -108,9 +131,9 @@ copiar.onclick = async () => {
 };
 
 let guardados = [];
-try { guardados = JSON.parse(localStorage.getItem('links')) || []; } catch {}
+try { guardados = JSON.parse(localStorage.getItem('prelink:links')) || []; } catch {}
 const persistir = lista => {
-  try { localStorage.setItem('links', JSON.stringify(lista)); guardados = lista; return true; } catch { return false; }
+  try { localStorage.setItem('prelink:links', JSON.stringify(lista)); guardados = lista; return true; } catch { return false; }
 };
 
 function boton(texto, clase, accion) {
@@ -150,19 +173,162 @@ $('guardar').onclick = () => {
   pintar();
 };
 
-function ver(almacen) {
-  $('crearV').hidden = almacen; $('almacenV').hidden = !almacen;
-  $('tCrear').setAttribute('aria-selected', !almacen);
-  $('tAlmacen').setAttribute('aria-selected', almacen);
+function ver(cual) {
+  const vistas = { crear: 'crearV', almacen: 'almacenV', fuentes: 'fuentesV', config: 'configV' };
+  const pestanas = { crear: 'tCrear', almacen: 'tAlmacen', fuentes: 'tFuentes' };
+  for (const k in vistas) $(vistas[k]).hidden = k !== cual;
+  for (const k in pestanas) $(pestanas[k]).setAttribute('aria-selected', k === cual);
+  $('cEstado').textContent = '';
 }
-$('tCrear').onclick = () => ver(false);
-$('tAlmacen').onclick = () => ver(true);
+$('tCrear').onclick = () => ver('crear');
+$('tAlmacen').onclick = () => ver('almacen');
+$('tFuentes').onclick = () => ver('fuentes');
+$('tConfig').onclick = () => ver('config');
 $('buscar').oninput = pintar;
 pintar();
 
+const A = (u, l, d, ex) => ({ u, l, d, ex: ex || {} });
+const cod = o => { const r = {}; for (const k in o) r[k] = o[k]; return r; };
+const circ = {}; '123456789'.split('').forEach((n, i) => circ[n] = 0x2460 + i); circ['0'] = 0x24EA;
+const estilos = [
+  ['Negrita', A(0x1D5D4, 0x1D5EE, 0x1D7EC)],
+  ['Negrita con serif', A(0x1D400, 0x1D41A, 0x1D7CE)],
+  ['Cursiva', A(0x1D608, 0x1D622, 0, {})],
+  ['Cursiva con serif', A(0x1D434, 0x1D44E, 0, { h: 0x210E })],
+  ['Negrita cursiva', A(0x1D468, 0x1D482, 0)],
+  ['Manuscrita', A(0x1D4D0, 0x1D4EA, 0)],
+  ['Caligrafía', A(0x1D49C, 0x1D4B6, 0, { B: 0x212C, E: 0x2130, F: 0x2131, H: 0x210B, I: 0x2110, L: 0x2112, M: 0x2133, R: 0x211B, e: 0x212F, g: 0x210A, o: 0x2134 })],
+  ['Gótica', A(0x1D56C, 0x1D586, 0)],
+  ['Doble trazo', A(0x1D538, 0x1D552, 0x1D7D8, { C: 0x2102, H: 0x210D, N: 0x2115, P: 0x2119, Q: 0x211A, R: 0x211D, Z: 0x2124 })],
+  ['Máquina de escribir', A(0x1D670, 0x1D68A, 0x1D7F6)],
+  ['Círculos', A(0x24B6, 0x24D0, 0, circ)],
+  ['Cuadros negros', A(0x1F170, 0x1F170, 0)],
+  ['Ancho completo', 'ancho'],
+  ['Versalitas', 'versalitas'],
+  ['Tachado', 'tachado'],
+  ['Subrayado', 'subrayado']
+];
+const VERSALITAS = Array.from('ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ');
+
+function letra(ch, m) {
+  const c = ch.codePointAt(0);
+  if (m.ex[ch]) return String.fromCodePoint(m.ex[ch]);
+  if (c >= 65 && c <= 90) return String.fromCodePoint(m.u + c - 65);
+  if (c >= 97 && c <= 122) return String.fromCodePoint(m.l + c - 97);
+  if (c >= 48 && c <= 57 && m.d) return String.fromCodePoint(m.d + c - 48);
+  return ch;
+}
+
+function aplicar(texto, m) {
+  const t = texto.normalize('NFD');
+  return Array.from(t).map(ch => {
+    if (m === 'ancho') { const c = ch.codePointAt(0); return c > 32 && c < 127 ? String.fromCodePoint(c + 0xFEE0) : ch; }
+    if (m === 'versalitas') { const c = ch.toLowerCase().codePointAt(0); return c >= 97 && c <= 122 ? VERSALITAS[c - 97] : ch; }
+    if (m === 'tachado') return /\s/.test(ch) || /[\u0300-\u036f]/.test(ch) ? ch : ch + '\u0336';
+    if (m === 'subrayado') return /\s/.test(ch) || /[\u0300-\u036f]/.test(ch) ? ch : ch + '\u0332';
+    return letra(ch, m);
+  }).join('');
+}
+
+function pintarFuentes() {
+  const texto = $('fTexto').value;
+  $('fLista').replaceChildren(...(texto.trim() ? estilos : []).map(([nombre, m]) => {
+    const a = document.createElement('article');
+    const t = document.createElement('small'); t.textContent = nombre;
+    const r = document.createElement('div'); r.textContent = aplicar(texto, m);
+    a.append(t, r, boton('Copiar', '', async b => {
+      try { await navigator.clipboard.writeText(r.textContent); b.textContent = 'Copiado ✔✔'; }
+      catch { getSelection().selectAllChildren(r); }
+    }));
+    return a;
+  }));
+}
+$('fTexto').oninput = pintarFuentes;
+
+$('actualizar').onclick = async b => {
+  const btn = $('actualizar');
+  if (!navigator.onLine) { btn.textContent = 'Sin conexión'; setTimeout(() => btn.textContent = '🔄 Actualizar', 2500); return; }
+  btn.disabled = true; btn.textContent = 'Actualizando…';
+  try {
+    const r = await fetch('index.html', { cache: 'no-store' });
+    if (!r.ok) throw new Error();
+    if ('serviceWorker' in navigator) (await navigator.serviceWorker.getRegistrations()).forEach(x => x.unregister());
+    if (window.caches) (await caches.keys()).forEach(k => caches.delete(k));
+    location.reload();
+  } catch {
+    btn.disabled = false; btn.textContent = 'No se pudo';
+    setTimeout(() => btn.textContent = '🔄 Actualizar', 2500);
+  }
+};
+
 base.oninput = msg.oninput = actualizar;
 actualizar();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+const estadoC = t => { $('cEstado').textContent = t; };
+
+function datosCopia() {
+  return JSON.stringify({ app: 'PreLink', version: 1, fecha: new Date().toISOString(), base: base.value, links: guardados }, null, 2);
+}
+function descargar(file) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  estadoC('Copia descargada ✔ Búscala en tus descargas.');
+}
+$('salvar').onclick = async () => {
+  const nombre = 'prelink-copia-' + new Date().toISOString().slice(0, 10) + '.json';
+  const datos = datosCopia();
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await showSaveFilePicker({ suggestedName: nombre, types: [{ description: 'Copia de PreLink', accept: { 'application/json': ['.json'] } }] });
+      const w = await h.createWritable(); await w.write(datos); await w.close();
+      estadoC('Copia guardada ✔');
+    } catch (e) { if (e.name !== 'AbortError') estadoC('No se pudo guardar la copia.'); }
+    return;
+  }
+  const file = new File([datos], nombre, { type: 'application/json' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Copia de PreLink' }); estadoC('Copia lista ✔'); }
+    catch (e) { if (e.name !== 'AbortError') descargar(file); }
+    return;
+  }
+  descargar(file);
+};
+$('restaurar').onclick = () => $('archivo').click();
+$('archivo').onchange = async () => {
+  const f = $('archivo').files[0]; if (!f) return;
+  try {
+    if (f.size > 2e6) throw 0;
+    const d = JSON.parse(await f.text());
+    if (!d || d.app !== 'PreLink' || !Array.isArray(d.links)) throw 0;
+    const limpios = d.links.filter(x => x && typeof x.url === 'string' && /^https?:\/\//i.test(x.url))
+      .map(x => ({ nombre: String(x.nombre || '').slice(0, 200), mensaje: String(x.mensaje || '').slice(0, 5000), url: x.url.slice(0, 10000) }));
+    const ya = new Set(guardados.map(g => g.url));
+    const nuevos = limpios.filter(x => !ya.has(x.url));
+    persistir([...guardados, ...nuevos]);
+    if (typeof d.base === 'string' && d.base) { base.value = d.base.slice(0, 500); actualizar(); }
+    pintar();
+    estadoC('Copia restaurada ✔ Links añadidos: ' + nuevos.length);
+  } catch { estadoC('Ese archivo no es una copia válida de PreLink.'); }
+  $('archivo').value = '';
+};
+
+let reg = null, recargar = false;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(r => { reg = r; }).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (recargar) location.reload(); });
+}
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+$('actualizar').onclick = async () => {
+  if (!reg) return estadoC('Las actualizaciones no están disponibles en este navegador.');
+  if (!navigator.onLine) return estadoC('Sin conexión. La app sigue funcionando sin internet.');
+  estadoC('Buscando…'); recargar = true;
+  try { await reg.update(); } catch { recargar = false; return estadoC('No se pudo comprobar. Intenta de nuevo.'); }
+  if (reg.installing || reg.waiting) estadoC('Actualizando…');
+  else { recargar = false; estadoC('Ya tienes la última versión ✔'); }
+};
+
 </script>
 </body>
 </html>
