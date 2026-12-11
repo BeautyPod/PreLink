@@ -44,7 +44,7 @@ h2{font-size:1.2rem;margin:1rem 0 0}
 </style>
 </head>
 <body>
-<header><img src="icon-192.png" alt=""><div><h1>PreLink</h1><p>links y letras para WhatsApp 😎</p></div><button id="actualizar" type="button">🔄 Actualizar</button></header>
+<header><img src="icon-192.png" alt=""><div><h1>PreLink</h1><p>links y letras para WhatsApp 😎</p></div><button id="tConfig" type="button" aria-label="Configuración">⚙️</button></header>
 <nav role="tablist"><button role="tab" id="tCrear" aria-selected="true">✏️ Crear</button><button role="tab" id="tAlmacen" aria-selected="false">🗄️ Almacén</button><button role="tab" id="tFuentes" aria-selected="false">🔤 Fuentes</button></nav>
 <main>
 <section id="crearV">
@@ -87,7 +87,7 @@ h2{font-size:1.2rem;margin:1rem 0 0}
 <input type="file" id="archivo" accept=".json,application/json" hidden>
 <label>Aplicación</label>
 <small>PreLink funciona sin conexión una vez abierta con internet.</small>
-<button id="actualizar">🔄 Buscar actualización</button>
+<button id="actualizar">Actualizar</button>
 <p id="cEstado" role="status"></p>
 </section>
 </main>
@@ -244,22 +244,6 @@ function pintarFuentes() {
   }));
 }
 $('fTexto').oninput = pintarFuentes;
-
-$('actualizar').onclick = async b => {
-  const btn = $('actualizar');
-  if (!navigator.onLine) { btn.textContent = 'Sin conexión'; setTimeout(() => btn.textContent = '🔄 Actualizar', 2500); return; }
-  btn.disabled = true; btn.textContent = 'Actualizando…';
-  try {
-    const r = await fetch('index.html', { cache: 'no-store' });
-    if (!r.ok) throw new Error();
-    if ('serviceWorker' in navigator) (await navigator.serviceWorker.getRegistrations()).forEach(x => x.unregister());
-    if (window.caches) (await caches.keys()).forEach(k => caches.delete(k));
-    location.reload();
-  } catch {
-    btn.disabled = false; btn.textContent = 'No se pudo';
-    setTimeout(() => btn.textContent = '🔄 Actualizar', 2500);
-  }
-};
 
 base.oninput = msg.oninput = actualizar;
 actualizar();
